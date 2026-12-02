@@ -1,5 +1,5 @@
-const API_URL = 'http://localhost:8000/api/correct';
-
+const API_URL = 'https://cloud.fastgpt.cn/api/v1/chat/completions';
+const API_KEY = 'fastgpt-hwKROsFJLIh6WaHLAZGnaUAOuBT2xuB36pyTxHnHPNvhMaZ7mxz8';
 const input = document.getElementById('questionInput');
 const btn = document.getElementById('submitBtn');
 const loading = document.getElementById('loading');
@@ -20,17 +20,17 @@ btn.addEventListener('click', async () => {
     try {
         const res = await fetch(API_URL, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ content: text })
+            headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer fastgpt-hwKROsFJLIh6WaHLAZGnaUAOuBT2xuB36pyTxHnHPNvhMaZ7mxz8' },
+            body: JSON.stringify({ chatId: 'hw-' + Date.now(), stream: false, detail: false, messages: [{ role: 'user', content: text }] })
         });
 
         if (!res.ok) throw new Error('请求失败：' + res.status);
 
         const data = await res.json();
-        resultContent.textContent = data.result || '批改完成，但未返回内容';
+        resultContent.textContent = data.choices?.?.message?.content || '批改完成，但未返回内容';
         resultArea.style.display = 'block';
     } catch (err) {
-        resultContent.textContent = '出错了：' + err.message + '\n\n请确认后端服务已启动（localhost:8000）';
+        resultContent.textContent = '出错了：' + err.message;
         resultArea.style.display = 'block';
     } finally {
         btn.disabled = false;
