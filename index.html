@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>作业批改系统</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <h1>📝 作业批改系统</h1>
+        <div class="input-area">
+            <textarea id="questionInput" placeholder="请输入学生作业内容或题目..."></textarea>
+            <button id="submitBtn">开始批改</button>
+        </div>
+        <div id="loading" class="loading" style="display:none;">
+            <p>⏳ 正在批改中，请稍候...</p >
+        </div>
+        <div id="resultArea" class="result-area" style="display:none;">
+            <h2>批改结果</h2>
+            <div id="resultContent"></div>
+        </div>
+    </div>
+    <script src="app.js"></script>
+</body>
+</html>
