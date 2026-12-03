@@ -1,5 +1,5 @@
 // ===== 配置 =====
-const BACKEND_API = 'https://283f8e38.r48.cpolar.top/api/correct';
+const BACKEND_API = 'http://798c907e.r48.cpolar.top';
 
 // ===== DOM 元素 =====
 const chatArea = document.getElementById('chatArea');
