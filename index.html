@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>王老师物理思维教教</title>
+    <title>王老师物理思维教练</title>
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
     <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
@@ -16,7 +16,7 @@
         <header class="header">
             <div class="header-title">
                 <span class="logo">⚡</span>
-                <h1>王老师物理思维教教</h1>
+                <h1>王老师物理思维教练</h1>
             </div>
             <p class="subtitle">拍照解题 · 作业批改 · 出题训练 · 学习规划</p >
         </header>
@@ -24,13 +24,13 @@
         <!-- 聊天区域 -->
         <main class="chat-area" id="chatArea">
             <div class="welcome-card">
-                <div class="welcome-icon">🧑🏫</div>
-                <p>你好！我是王老师物理思维教教</p >
+                <div class="welcome-icon">🧑‍🏫</div>
+                <p>你好！我是王老师物理思维教练</p >
                 <p class="welcome-tips">你可以：</p >
                 <ul class="feature-list">
                     <li>📸 <b>拍照上传</b>题目或作业，我来批改和引导</li>
-                    <li>📝 <b>输入文字</b>提问、出题、查知识点</li>
-                    <li>🎯 <b>制定学习规划</b>，提升解题技巧</li>
+                    <li>📝 <b>输入文字</b>提问、出题、查知识点、解题技巧</li>
+                    <li>🎯 <b>制定学习规划</b>，快速提升</li>
                 </ul>
             </div>
         </main>
@@ -57,7 +57,7 @@
             <!-- 已上传图片预览 -->
             <div class="preview-area" id="previewArea" style="display:none;">
                 <div class="preview-item">
-                    < img id="previewImg" alt="已上传图片">
+                    <img id="previewImg" alt="已上传图片">
                     <button class="remove-img" id="removeImg" title="移除图片">✕</button>
                 </div>
             </div>
@@ -71,7 +71,8 @@
                     </svg>
                 </button>
 
-                <input type="file" id="imageInput" accept="image/*" style="display:none;">
+                <!-- 加上了 capture="environment" 可以直接唤起相机 -->
+                <input type="file" id="imageInput" accept="image/*" capture="environment" style="display:none;">
 
                 <textarea id="questionInput" placeholder="输入你的问题，或拍照上传题目..." rows="1"></textarea>
 

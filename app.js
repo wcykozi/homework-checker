@@ -1,7 +1,6 @@
 // ===== 配置 =====
-const API_URL = 'https://cloud.fastgpt.cn/api/v1/chat/completions';
-const API_KEY = 'fastgpt-hwKROsFJLIh6WaHLAZGnaUAOuBT2xuB36pyTxHnHPNvhMaZ7mxz8';
-const APP_ID = '6af1981b62222ce8668d90af';
+// 🚨 这里改成你的 Python 后端地址。如果你部署在服务器上，就写公网IP
+const BACKEND_API = 'http://127.0.0.1:8000/api/correct';
 
 // ===== DOM 元素 =====
 const chatArea = document.getElementById('chatArea');
@@ -25,7 +24,7 @@ let recognition = null;
 let currentTTS = null;
 let lastBotMessage = '';
 
-// ===== 自动调整输入框高度 =====
+// 输入框自适应高度
 input.addEventListener('input', () => {
     input.style.height = 'auto';
     input.style.height = Math.min(input.scrollHeight, 100) + 'px';
@@ -37,7 +36,7 @@ uploadBtn.addEventListener('click', () => {
 });
 
 imageInput.addEventListener('change', (e) => {
-    const file = e.target.files;
+    const file = e.target.files[0];
     if (!file) return;
 
     const reader = new FileReader();
@@ -47,7 +46,7 @@ imageInput.addEventListener('change', (e) => {
         previewArea.style.display = 'block';
     };
     reader.readAsDataURL(file);
-    imageInput.value = '';
+    imageInput.value = ''; 
 });
 
 removeImg.addEventListener('click', () => {
@@ -76,7 +75,7 @@ voiceBtn.addEventListener('click', () => {
         };
 
         recognition.onresult = (event) => {
-            const transcript = event.results.transcript;
+            const transcript = event.results[0][0].transcript;
             input.value = transcript;
             input.style.height = 'auto';
             input.style.height = Math.min(input.scrollHeight, 100) + 'px';
@@ -84,7 +83,7 @@ voiceBtn.addEventListener('click', () => {
 
         recognition.onerror = (event) => {
             console.error('语音识别错误:', event.error);
-            addMessage('抱歉，语音识别失败了，请重试或手动输入。', 'bot');
+            alert('语音识别失败，请确保在微信中允许了麦克风权限，或使用 Chrome 浏览器。');
         };
 
         recognition.onend = () => {
@@ -94,21 +93,18 @@ voiceBtn.addEventListener('click', () => {
 
         recognition.start();
     } else {
-        addMessage('当前浏览器不支持语音输入，请使用 Chrome 或 Edge 浏览器，或手动输入文字。', 'bot');
+        alert('当前浏览器不支持语音输入，请使用 Chrome 或 Edge 浏览器。');
     }
 });
 
 function stopRecording() {
-    if (recognition) {
-        recognition.stop();
-    }
+    if (recognition) recognition.stop();
     isRecording = false;
     voiceBtn.classList.remove('recording');
 }
 
 // ===== 发送消息 =====
 btn.addEventListener('click', sendMessage);
-
 input.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault();
@@ -118,28 +114,18 @@ input.addEventListener('keydown', (e) => {
 
 async function sendMessage() {
     const text = input.value.trim();
-
+    
+    // 如果既没有文字，也没有图片，就不发
     if (!text && !uploadedImageBase64) {
         alert('请输入内容或上传图片');
         return;
     }
 
-    let content;
-    if (text && uploadedImageBase64) {
-        content = [
-            { type: 'text', text: text },
-            { type: 'image_url', image_url: { url: uploadedImageBase64 } }
-        ];
-    } else if (uploadedImageBase64) {
-        content = [
-            { type: 'image_url', image_url: { url: uploadedImageBase64 } }
-        ];
-    } else {
-        content = text;
-    }
-
-    const userText = text || '📷 [图片]';
-    addMessage(userText, 'user');
+    // 1. 在前端显示用户说的话
+    let userDisplayText = text || "[图片]";
+    addMessage(userDisplayText, 'user');
+    
+    // 如果有图片，在气泡里加上图片
     if (uploadedImageBase64) {
         const imgMsg = document.createElement('div');
         imgMsg.className = 'message user';
@@ -152,74 +138,76 @@ async function sendMessage() {
         scrollToBottom();
     }
 
-    const loadingMsg = addLoadingMessage();
+    // 2. 清空输入框
+    input.value = '';
+    input.style.height = 'auto';
+    const currentImage = uploadedImageBase64; // 暂存一下
+    uploadedImageBase64 = null;
+    previewArea.style.display = 'none';
+    previewImg.src = '';
+    
+    // 3. 显示正在思考的动画
     btn.disabled = true;
+    const loadingMsg = addLoadingMessage();
 
+    // 4. 请求你的 Python 后端
     try {
-        const res = await fetch(API_URL, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization': 'Bearer ' + API_KEY
-            },
-            body: JSON.stringify({
-                appId: APP_ID,
-                chatId: 'hw-' + Date.now(),
-                stream: false,
-                detail: false,
-                messages: [{ role: 'user', content: content }]
-            })
-        });
-
-        if (!res.ok) {
-            throw new Error('请求失败：' + res.status + ' ' + res.statusText);
+        // 🚨 注意：因为你的 Python 接口目前只接收文字，这里把图片和文字组合一下
+        // 如果以后你要传图片，需要改 Python 代码接收 base64 并传给 FastGPT
+        let contentToSend = text;
+        if (currentImage) {
+            contentToSend += "\n[用户上传了一张图片，请根据图片内容解答]";
         }
 
-        const data = await res.json();
-        const answer = data.choices?.?.message?.content || '抱歉，没有获取到回复内容。';
+        const res = await fetch(BACKEND_API, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ content: contentToSend })
+        });
 
+        if (!res.ok) throw new Error('网络请求失败');
+        
+        const data = await res.json();
+        
+        // 你的 Python 后端返回的是 { feedback: "xxx" }
+        let answer = data.feedback || "抱歉，王老师没有听清你的问题。";
+        
+        // 5. 移除加载动画，显示回复
         loadingMsg.remove();
         addMessage(answer, 'bot');
+        
+        // 6. 显示朗读按钮
+        ttsBar.style.display = 'flex';
+        ttsStatus.textContent = '点击朗读按钮听取回复';
+        lastBotMessage = answer;
 
     } catch (err) {
         loadingMsg.remove();
-        addMessage('出错了：' + err.message + '。请检查网络后重试。', 'bot');
+        addMessage('哎呀，系统开小差了，请稍后重试~', 'bot');
+        console.error(err);
     } finally {
         btn.disabled = false;
-        input.value = '';
-        input.style.height = 'auto';
-        uploadedImageBase64 = null;
-        previewArea.style.display = 'none';
-        previewImg.src = '';
     }
 }
 
 // ===== 消息渲染 =====
 function addMessage(text, type) {
     const msgDiv = document.createElement('div');
-    msgDiv.className = 'message ' + type;
-
+    msgDiv.className = `message ${type}`;
+    
     if (type === 'bot') {
-        lastBotMessage = text;
-        ttsBar.style.display = 'flex';
-        ttsStatus.textContent = '点击朗读按钮听取回复';
-        ttsPlayBtn.classList.remove('playing');
-
-        const html = marked.parse(text);
-        msgDiv.innerHTML = html;
-        if (window.renderMathInElement) {
-            renderMathInElement(msgDiv, {
-                throwOnError: false,
-                delimiters: [
-                    { left: '$$', right: '$$', display: true },
-                    { left: '$', right: '$', display: false }
-                ]
-            });
+        // 支持 Markdown 渲染
+        if (window.marked) {
+            msgDiv.innerHTML = marked.parse(text);
+        } else {
+            msgDiv.textContent = text;
         }
     } else {
         msgDiv.textContent = text;
     }
-
+    
     chatArea.appendChild(msgDiv);
     scrollToBottom();
     return msgDiv;
@@ -246,15 +234,15 @@ ttsPlayBtn.addEventListener('click', () => {
         speechSynthesis.cancel();
         ttsPlayBtn.classList.remove('playing');
         ttsStatus.textContent = '已停止朗读';
-        currentTTS = null;
         return;
     }
 
+    // 洗掉 Markdown 符号和公式，只留纯文字朗读
     const cleanText = lastBotMessage
-        .replace(/\$\$[\s\S]*?\$\$/g, '')
-        .replace(/\$[\s\S]*?\$/g, '')
-        .replace(/[#*`>_~\[\]()]/g, '')
-        .replace(/\n+/g, '。')
+        .replace(/\$\$[\s\S]*?\$\$/g, '') // 移除块级公式
+        .replace(/\$[\s\S]*?\$/g, '')    // 移除行内公式
+        .replace(/[#*>`~]/g, '')
+        .replace(/\n/g, '，')
         .trim();
 
     if (!cleanText) {
@@ -265,13 +253,6 @@ ttsPlayBtn.addEventListener('click', () => {
     const utterance = new SpeechSynthesisUtterance(cleanText);
     utterance.lang = 'zh-CN';
     utterance.rate = 1.0;
-    utterance.pitch = 1.0;
-
-    const voices = speechSynthesis.getVoices();
-    const zhVoice = voices.find(v => v.lang.includes('zh'));
-    if (zhVoice) {
-        utterance.voice = zhVoice;
-    }
 
     utterance.onstart = () => {
         ttsPlayBtn.classList.add('playing');
@@ -281,12 +262,6 @@ ttsPlayBtn.addEventListener('click', () => {
     utterance.onend = () => {
         ttsPlayBtn.classList.remove('playing');
         ttsStatus.textContent = '朗读完成';
-        currentTTS = null;
-    };
-
-    utterance.onerror = () => {
-        ttsPlayBtn.classList.remove('playing');
-        ttsStatus.textContent = '朗读出错，请重试';
         currentTTS = null;
     };
 
@@ -301,10 +276,4 @@ ttsStopBtn.addEventListener('click', () => {
     ttsPlayBtn.classList.remove('playing');
     ttsStatus.textContent = '已停止朗读';
     currentTTS = null;
-});
-
-window.addEventListener('beforeunload', () => {
-    if (speechSynthesis.speaking) {
-        speechSynthesis.cancel();
-    }
 });
