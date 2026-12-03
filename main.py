@@ -3,6 +3,7 @@ import requests
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
+from typing import Optional  # 🚨 新增：用于定义可选字段
 
 app = FastAPI()
 
@@ -19,14 +20,19 @@ FASTGPT_APP_ID = os.getenv("FASTGPT_APP_ID", "6af1981b62222ce8668d90af")
 FASTGPT_BASE_URL = "https://cloud.fastgpt.cn/api/v1/chat/completions"
 
 
+# 🚨 修改点 1：增加可选的 image 字段，接收前端传来的 Base64 图片
 class CorrectRequest(BaseModel):
     content: str
+    image: Optional[str] = None 
 
 
 @app.post("/api/correct")
 def correct(req: CorrectRequest):
     question = req.content.strip()
-    if not question:
+    image_base64 = req.image  # 获取图片数据
+
+    # 如果既没有文字也没有图片，直接返回
+    if not question and not image_base64:
         return {"correct": False, "score": 0, "feedback": "题目内容为空"}
 
     url = FASTGPT_BASE_URL
@@ -34,16 +40,41 @@ def correct(req: CorrectRequest):
         "Authorization": f"Bearer {FASTGPT_API_KEY}",
         "Content-Type": "application/json",
     }
+    
+    # 🚨 修改点 2：处理多模态（文字+图片）请求格式
+    if image_base64:
+        # 如果前端传了 data:image/jpeg;base64,xxx 这种格式，我们需要截取逗号后面的部分
+        if "," in image_base64:
+            image_base64 = image_base64.split(",")[1]
+            
+        user_content = [
+            {
+                "type": "text",
+                "text": question if question else "请根据图片内容解答这道物理题。"
+            },
+            {
+                "type": "image_url",
+                "image_url": {
+                    "url": f"data:image/jpeg;base64,{image_base64}"
+                }
+            }
+        ]
+    else:
+        # 如果只有文字，保持原样，发送纯字符串
+        user_content = question
+
     payload = {
         "appId": FASTGPT_APP_ID,
-        "chatId": "correct-" + str(abs(hash(question))),
+        # 生成 chatId 时，用文字和图片数据的哈希，防止不同题目使用同一个会话上下文
+        "chatId": "correct-" + str(abs(hash(str(user_content)))),
         "stream": False,
         "detail": False,
         "max_tokens": 4000,
         "messages": [
-            {"role": "user", "content": question}
+            {"role": "user", "content": user_content}
         ],
     }
+    
     try:
         resp = requests.post(url, headers=headers, json=payload, timeout=60)
         resp.raise_for_status()

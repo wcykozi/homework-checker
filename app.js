@@ -1,5 +1,4 @@
 // ===== 配置 =====
-// 🚨 这里改成你的 Python 后端地址。如果你部署在服务器上，就写公网IP
 const BACKEND_API = 'https://283f8e38.r48.cpolar.top/api/correct';
 
 // ===== DOM 元素 =====
@@ -21,7 +20,6 @@ const ttsStatus = document.getElementById('ttsStatus');
 let uploadedImageBase64 = null;
 let isRecording = false;
 let recognition = null;
-let currentTTS = null;
 let lastBotMessage = '';
 
 // 输入框自适应高度
@@ -115,17 +113,16 @@ input.addEventListener('keydown', (e) => {
 async function sendMessage() {
     const text = input.value.trim();
     
-    // 如果既没有文字，也没有图片，就不发
     if (!text && !uploadedImageBase64) {
         alert('请输入内容或上传图片');
         return;
     }
 
-    // 1. 在前端显示用户说的话
+    // 1. 显示用户消息
     let userDisplayText = text || "[图片]";
     addMessage(userDisplayText, 'user');
     
-    // 如果有图片，在气泡里加上图片
+    // 🚨 修复：如果有图片，将其正确显示在气泡中（防止因显示异常导致红叉）
     if (uploadedImageBase64) {
         const imgMsg = document.createElement('div');
         imgMsg.className = 'message user';
@@ -133,6 +130,7 @@ async function sendMessage() {
         img.src = uploadedImageBase64;
         img.style.maxWidth = '200px';
         img.style.borderRadius = '8px';
+        img.alt = "上传的图片"; // 防止破图红叉
         imgMsg.appendChild(img);
         chatArea.appendChild(imgMsg);
         scrollToBottom();
@@ -141,20 +139,21 @@ async function sendMessage() {
     // 2. 清空输入框
     input.value = '';
     input.style.height = 'auto';
-    const currentImage = uploadedImageBase64; // 暂存一下
+    const currentImage = uploadedImageBase64; 
     uploadedImageBase64 = null;
     previewArea.style.display = 'none';
     previewImg.src = '';
     
-    // 3. 显示正在思考的动画
+    // 3. 显示加载动画
     btn.disabled = true;
     const loadingMsg = addLoadingMessage();
 
-    // 4. 请求你的 Python 后端
+    // 4. 请求后端
     try {
-        // 🚨 注意：因为你的 Python 接口目前只接收文字，这里把图片和文字组合一下
-        // 如果以后你要传图片，需要改 Python 代码接收 base64 并传给 FastGPT
         let contentToSend = text;
+        // 🚨 注意：这里只是把“图片”转换成了文字提示发给后端。
+        // 若要真正上传图片，后端需要接收 base64 数据，而不是文字提示。
+        // 如果后端目前只接收文字，这种做法是安全的。
         if (currentImage) {
             contentToSend += "\n[用户上传了一张图片，请根据图片内容解答]";
         }
@@ -164,17 +163,19 @@ async function sendMessage() {
             headers: {
                 'Content-Type': 'application/json'
             },
-            body: JSON.stringify({ content: contentToSend })
+            // 🚨 把图片 Base64 一起发给后端
+            body: JSON.stringify({ 
+                content: text, 
+                image: currentImage // currentImage 就是你之前暂存的 Base64 图片
+            }) 
         });
 
         if (!res.ok) throw new Error('网络请求失败');
         
         const data = await res.json();
-        
-        // 你的 Python 后端返回的是 { feedback: "xxx" }
         let answer = data.feedback || "抱歉，王老师没有听清你的问题。";
         
-        // 5. 移除加载动画，显示回复
+        // 5. 显示回复
         loadingMsg.remove();
         addMessage(answer, 'bot');
         
@@ -201,6 +202,19 @@ function addMessage(text, type) {
         // 支持 Markdown 渲染
         if (window.marked) {
             msgDiv.innerHTML = marked.parse(text);
+            
+            // 🚨 修复：渲染完 Markdown 后，必须手动调用 KaTeX 来渲染公式
+            if (window.renderMathInElement) {
+                renderMathInElement(msgDiv, {
+                    delimiters: [
+                        {left: '$$', right: '$$', display: true},
+                        {left: '$', right: '$', display: false},
+                        {left: '\\(', right: '\\)', display: false},
+                        {left: '\\[', right: '\\]', display: true}
+                    ],
+                    throwOnError: false
+                });
+            }
         } else {
             msgDiv.textContent = text;
         }
@@ -230,17 +244,13 @@ function scrollToBottom() {
 ttsPlayBtn.addEventListener('click', () => {
     if (!lastBotMessage) return;
 
-    if (currentTTS && speechSynthesis.speaking) {
-        speechSynthesis.cancel();
-        ttsPlayBtn.classList.remove('playing');
-        ttsStatus.textContent = '已停止朗读';
-        return;
-    }
+    // 🚨 修复：先停止当前正在朗读的内容，防止冲突
+    speechSynthesis.cancel();
 
-    // 洗掉 Markdown 符号和公式，只留纯文字朗读
+    // 洗掉 Markdown 符号和公式
     const cleanText = lastBotMessage
-        .replace(/\$\$[\s\S]*?\$\$/g, '') // 移除块级公式
-        .replace(/\$[\s\S]*?\$/g, '')    // 移除行内公式
+        .replace(/\$\$[\s\S]*?\$\$/g, '') 
+        .replace(/\$[\s\S]*?\$/g, '')    
         .replace(/[#*>`~]/g, '')
         .replace(/\n/g, '，')
         .trim();
@@ -254,6 +264,7 @@ ttsPlayBtn.addEventListener('click', () => {
     utterance.lang = 'zh-CN';
     utterance.rate = 1.0;
 
+    // 🚨 修复：尝试在用户点击时立即触发播放，部分浏览器要求用户手势
     utterance.onstart = () => {
         ttsPlayBtn.classList.add('playing');
         ttsStatus.textContent = '正在朗读...';
@@ -262,10 +273,15 @@ ttsPlayBtn.addEventListener('click', () => {
     utterance.onend = () => {
         ttsPlayBtn.classList.remove('playing');
         ttsStatus.textContent = '朗读完成';
-        currentTTS = null;
     };
 
-    currentTTS = utterance;
+    // 错误监听
+    utterance.onerror = (e) => {
+        console.error('TTS 错误:', e);
+        ttsStatus.textContent = '朗读出错，请尝试点击页面其他区域后重试';
+        ttsPlayBtn.classList.remove('playing');
+    };
+
     speechSynthesis.speak(utterance);
 });
 
@@ -275,5 +291,4 @@ ttsStopBtn.addEventListener('click', () => {
     }
     ttsPlayBtn.classList.remove('playing');
     ttsStatus.textContent = '已停止朗读';
-    currentTTS = null;
 });

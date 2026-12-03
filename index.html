@@ -57,7 +57,7 @@
             <!-- 已上传图片预览 -->
             <div class="preview-area" id="previewArea" style="display:none;">
                 <div class="preview-item">
-                    <img id="previewImg" alt="已上传图片">
+                    < img id="previewImg" alt="已上传图片">
                     <button class="remove-img" id="removeImg" title="移除图片">✕</button>
                 </div>
             </div>
@@ -71,8 +71,8 @@
                     </svg>
                 </button>
 
-                <!-- 加上了 capture="environment" 可以直接唤起相机 -->
-                <input type="file" id="imageInput" accept="image/*" capture="environment" style="display:none;">
+                <!-- 🚨 去掉了 capture="environment"，现在可以选择相册了 -->
+                <input type="file" id="imageInput" accept="image/*" style="display:none;">
 
                 <textarea id="questionInput" placeholder="输入你的问题，或拍照上传题目..." rows="1"></textarea>
 
