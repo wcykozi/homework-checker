@@ -1,6 +1,6 @@
 // ===== 配置 =====
 // 🚨 这里改成你的 Python 后端地址。如果你部署在服务器上，就写公网IP
-const BACKEND_API = 'http://127.0.0.1:8000/api/correct';
+const BACKEND_API = 'https://283f8e38.r48.cpolar.top/api/correct';
 
 // ===== DOM 元素 =====
 const chatArea = document.getElementById('chatArea');
